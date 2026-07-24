@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uhrzeiten Lernspiel mit Digitaluhr</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #f0f2f5;
+            margin: 0;
+        }
+
+        .game-container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 450px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 25px;
+            font-size: 24px;
+        }
+
+        /* Analoge Uhr */
+        .clock {
+            width: 250px;
+            height: 250px;
+            border: 8px solid #000;
+            border-radius: 50%;
+            position: relative;
+            margin: 0 auto 20px auto;
+            background-color: #fff;
+        }
+
+        .clock-center {
+            width: 12px;
+            height: 12px;
+            background-color: #000;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+
+        /* Zeiger */
+        .hand {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: bottom center;
+            background-color: #000;
+            border-radius: 4px;
+            transition: transform 0.5s cubic-bezier(0.4, 2.08, 0.55, 0.44);
+        }
+
+        .hour-hand {
+            width: 6px;
+            height: 60px;
+            margin-left: -3px;
+        }
+
+        .minute-hand {
+            width: 4px;
+            height: 90px;
+            margin-left: -2px;
+        }
+
+        /* Zahlen auf dem Ziffernblatt */
+        .number {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #000;
+            text-align: center;
+            line-height: 30px;
+        }
+
+        /* Digitales Uhrzeitfeld */
+        .digital-clock {
+            background-color: #333;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 32px;
+            font-weight: bold;
+            padding: 8px 20px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 25px;
+            letter-spacing: 2px;
+            min-width: 110px;
+            height: 38px;
+            line-height: 38px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.5);
+        }
+
+        .digital-hidden {
+            background-color: #e0e0e0;
+            color: #b0b0b0;
+        }
+
+        /* Button-Styles */
+        .btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 8px 0;
+            width: 100%;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn:hover {
+            background-color: #0056b3;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-result {
+            background-color: #28a745;
+        }
+
+        .btn-result:hover {
+            background-color: #218838;
+        }
+
+        /* Ergebnistext */
+        .result-box {
+            margin-top: 15px;
+            min-height: 50px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <h1>Uhrzeiten lernen 🕒</h1>
+    
+    <div class="clock">
+        <div class="clock-center"></div>
+        <div class="hand hour-hand" id="hourHand"></div>
+        <div class="hand minute-hand" id="minuteHand"></div>
+        <div id="clockNumbers"></div>
+    </div>
+
+    <!-- Digitalanzeige -->
+    <div class="digital-clock digital-hidden" id="digitalClock">??:??</div>
+
+    <button class="btn" id="newTimeBtn">Neue Uhrzeit einstellen</button>
+    <button class="btn btn-result" id="showResultBtn">Ergebnis anzeigen & hören</button>
+
+    <div class="result-box" id="resultText"></div>
+</div>
+
+<script>
+    const hourHand = document.getElementById('hourHand');
+    const minuteHand = document.getElementById('minuteHand');
+    const clockNumbers = document.getElementById('clockNumbers');
+    const digitalClock = document.getElementById('digitalClock');
+    const newTimeBtn = document.getElementById('newTimeBtn');
+    const showResultBtn = document.getElementById('showResultBtn');
+    const resultText = document.getElementById('resultText');
+
+    let currentHour = 12;
+    let currentMinute = 0;
+
+    // Ziffernblatt Zahlen positionieren (1 bis 12)
+    function createClockNumbers() {
+        const radius = 100;
+        for (let i = 1; i <= 12; i++) {
+            const angle = (i * 30) * (Math.PI / 180);
+            const x = 125 + radius * Math.sin(angle) - 15;
+            const y = 125 - radius * Math.cos(angle) - 15;
+            
+            const numberDiv = document.createElement('div');
+            numberDiv.className = 'number';
+            numberDiv.style.left = `${x}px`;
+            numberDiv.style.top = `${y}px`;
+            numberDiv.textContent = i;
+            clockNumbers.appendChild(numberDiv);
+        }
+    }
+
+    // Wandelt Zahlen in deutsche Wörter um
+    const hourWords = {
+        1: "ein", 2: "zwei", 3: "drei", 4: "vier", 5: "fünf", 6: "sechs",
+        7: "sieben", 8: "acht", 9: "neun", 10: "zehn", 11: "elf", 12: "zwölf"
+    };
+
+    const minuteWords = {
+        5: "fünf nach", 10: "zehn nach", 15: "Viertel nach", 20: "zwanzig nach",
+        25: "fünf vor halb", 30: "halb", 35: "fünf nach halb", 40: "zwanzig vor",
+        45: "Viertel vor", 50: "zehn vor", 55: "fünf vor"
+    };
+
+    // Generiert den korrekten deutschen Satz für die Uhrzeit
+    function formatTimeToString(hour, minute) {
+        if (minute === 0) {
+            const hWord = hour === 1 ? "ein" : hourWords[hour];
+            return `Es ist ${hWord} Uhr.`;
+        }
+
+        let displayHour = hour;
+        if (minute >= 25) {
+            displayHour = hour === 12 ? 1 : hour + 1;
+        }
+
+        const mWord = minuteWords[minute];
+        const hWord = hourWords[displayHour];
+
+        let finalHourWord = hWord;
+        if (hWord === "ein") {
+            finalHourWord = "eins";
+        }
+
+        return `Es ist ${mWord} ${finalHourWord}.`;
+    }
+
+    // Formatiert die Zahlen für die Digitalanzeige (z.B. 05:05 statt 5:5)
+    function formatDigitalTime(hour, minute) {
+        const hString = hour < 10 ? '0' + hour : hour;
+        const mString = minute < 10 ? '0' + minute : minute;
+        return `${hString}:${mString}`;
+    }
+
+    // Aktualisiert die Zeigerpositionen auf der Uhr
+    function updateClockHands(hour, minute) {
+        const minuteDeg = minute * 6;
+        const hourDeg = (hour % 12) * 30 + (minute * 0.5);
+
+        minuteHand.style.transform = `rotate(${minuteDeg}deg)`;
+        hourHand.style.transform = `rotate(${hourDeg}deg)`;
+    }
+
+    // Wählt eine neue zufällige Uhrzeit
+    function generateRandomTime() {
+	        currentHour = Math.floor(Math.random() * 12) + 1;
+	        currentMinute = Math.floor(Math.random() * 12) * 5;
+	        
+	        updateClockHands(currentHour, currentMinute);
+	        
+	        // Digitalfeld und Ergebnistext zurücksetzen
+	        digitalClock.textContent = "??:??";
+	        digitalClock.classList.add('digital-hidden');
+	        resultText.textContent = "";
+    }
+
+    // Zeigt das Ergebnis an und liest es laut vor
+    function showAndSpeakResult() {
+        // Digitalzeit aufdecken
+        digitalClock.textContent = formatDigitalTime(currentHour, currentMinute);
+        digitalClock.classList.remove('digital-hidden');
+
+        // Text generieren und anzeigen
+        const text = formatTimeToString(currentHour, currentMinute);
+        resultText.textContent = text;
+
+        // Sprachausgabe (Web Speech API)
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel(); 
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'de-GE';
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    // Event Listener aktivieren
+    newTimeBtn.addEventListener('click', generateRandomTime);
+    showResultBtn.addEventListener('click', showAndSpeakResult);
+
+    // Initialisierung beim Start
+    createClockNumbers();
+    generateRandomTime();
+</script>
+
+</body>
+</html>
